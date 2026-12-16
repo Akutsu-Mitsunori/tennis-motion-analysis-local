@@ -471,7 +471,7 @@ export default function Home() {
 
             {/* メタ情報バッジ */}
             {motionData && (
-              <div className="mb-4 grid grid-cols-3 gap-4 bg-gray-950 p-3 rounded-lg border border-gray-800 text-center">
+              <div className="mb-4 grid grid-cols-2 gap-4 bg-gray-950 p-3 rounded-lg border border-gray-800 text-center">
                 <div>
                   <p className="text-[10px] text-gray-400">推測最高ラケット速度</p>
                   <p className="text-sm font-bold text-orange-400">
@@ -483,16 +483,6 @@ export default function Home() {
                   <p className="text-xs font-semibold text-purple-400">
                     {motionData.metadata?.fps || 30} fps / {motionData.frames?.length || 0} frames
                   </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-gray-400">骨格補正 (best.pt)</p>
-                  {motionData.metadata?.skeleton_refined?.enabled ? (
-                    <p className="text-xs font-semibold text-emerald-400">
-                      有効{motionData.metadata.skeleton_refined.epoch != null && ` (epoch ${motionData.metadata.skeleton_refined.epoch})`}
-                    </p>
-                  ) : (
-                    <p className="text-xs font-semibold text-gray-500">無効</p>
-                  )}
                 </div>
               </div>
             )}

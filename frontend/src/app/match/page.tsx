@@ -51,6 +51,7 @@ export default function MatchPage() {
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [sessionIdInput, setSessionIdInput] = useState('');
+  const [progress, setProgress] = useState<JobProgress | null>(null);
 
   const openSession = (s: MatchSession) => {
     setSession(s);
@@ -64,14 +65,45 @@ export default function MatchPage() {
     if (!file) return;
     setLoading(true);
     setError(null);
+    setProgress({ stage: 'uploading', progress: 0, message: '動画をアップロード中（0%）' });
     try {
+      // 1. アップロード（fetch では送信の進み具合が取れないので XMLHttpRequest を使う）
       const fd = new FormData();
       fd.append('video', file);
       fd.append('view', view);
-      const res = await fetch(`${API_BASE}/form/session`, { method: 'POST', body: fd });
+      const started = await new Promise<{ session_id: string }>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${API_BASE}/form/session`);
+        xhr.responseType = 'json';
+        xhr.upload.onprogress = e => {
+          if (!e.lengthComputable) return;
+          const pct = Math.round((e.loaded / e.total) * 100);
+          setProgress({ stage: 'uploading', progress: 0, uploadPct: pct, message: `動画をアップロード中（${pct}%）` });
+        };
+        xhr.onload = () => (xhr.status < 300 ? resolve(xhr.response)
+          : reject(new Error(xhr.response?.detail || `HTTP ${xhr.status}`)));
+        xhr.onerror = () => reject(new Error('サーバーに接続できませんでした'));
+        xhr.send(fd);
+      });
+
+      // 2. 解析の進捗を 1 秒ごとに問い合わせる
+      const id = started.session_id;
+      for (;;) {
+        await new Promise(r => setTimeout(r, 1000));
+        const res = await fetch(`${API_BASE}/form/session/${id}/progress`);
+        const p = await res.json();
+        if (!res.ok) throw new Error(p.detail || `HTTP ${res.status}`);
+        setProgress(p);
+        if (p.status === 'error') throw new Error(p.error || p.message);
+        if (p.status === 'done') break;
+      }
+
+      // 3. 結果を読み込む
+      const res = await fetch(`${API_BASE}/form/session/${id}`);
       const j = await res.json();
       if (!res.ok) throw new Error(j.detail || `HTTP ${res.status}`);
       openSession(j);
+      setProgress(null);
     } catch (e) {
       setError(`解析に失敗しました: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -175,9 +207,7 @@ export default function MatchPage() {
               {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> 解析中…</> : '解析開始'}
             </button>
           </div>
-          {loading && (
-            <p className="mt-3 text-xs text-gray-400">骨格の抽出に時間がかかります（20 秒の動画で 2〜3 分程度）。このままお待ちください。</p>
-          )}
+          {loading && progress && <ProgressBar p={progress} />}
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
           <h2 className="text-lg font-bold text-gray-300 mb-3">保存済みの結果を開く</h2>
@@ -233,6 +263,42 @@ export default function MatchPage() {
         </>
       )}
     </main>
+  );
+}
+
+interface JobProgress {
+  status?: string;
+  stage: string;
+  progress: number;
+  message: string;
+  uploadPct?: number;
+  elapsed_s?: number;
+  eta_s?: number | null;
+}
+
+const fmtSec = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} 分 ${Math.round(s % 60)} 秒` : `${Math.round(s)} 秒`);
+
+function ProgressBar({ p }: { p: JobProgress }) {
+  const uploading = p.stage === 'uploading';
+  const pct = uploading ? (p.uploadPct ?? 0) : Math.round(p.progress * 100);
+  return (
+    <div className="mt-4">
+      <div className="flex justify-between text-xs mb-1">
+        <span className="text-gray-300">{uploading ? 'アップロード' : '解析'}：{p.message}</span>
+        <span className="text-emerald-300 font-bold">{pct}%</span>
+      </div>
+      <div className="h-2.5 bg-gray-800 rounded-full overflow-hidden">
+        <div className={`h-full transition-all duration-500 ${uploading ? 'bg-sky-500' : 'bg-emerald-500'}`}
+          style={{ width: `${pct}%` }} />
+      </div>
+      {!uploading && (
+        <p className="text-xs text-gray-500 mt-1">
+          経過 {fmtSec(p.elapsed_s ?? 0)}
+          {typeof p.eta_s === 'number' ? ` ／ 残り 約 ${fmtSec(p.eta_s)}` : ' ／ 残り時間を計算中…'}
+          {'　'}（骨格の抽出が全体の大半を占めます）
+        </p>
+      )}
+    </div>
   );
 }
 

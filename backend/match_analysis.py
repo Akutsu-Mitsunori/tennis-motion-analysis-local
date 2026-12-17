@@ -254,7 +254,7 @@ def _compact_analysis(res: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 def analyze_session(video_path: str, raw_log: dict, normalized: dict, out_dir: Path, url_prefix: str,
-                    view: str = "rear", source_name: str = "") -> dict:
+                    view: str = "rear", source_name: str = "", progress_cb=None) -> dict:
     t_start = time.perf_counter()
     out_dir.mkdir(parents=True, exist_ok=True)
     analyzer = get_analyzer()
@@ -288,7 +288,9 @@ def analyze_session(video_path: str, raw_log: dict, normalized: dict, out_dir: P
         warnings.append("スイングを検出できませんでした（手首の速さが基準に届きませんでした）。")
 
     swings = []
-    for i in impacts:
+    for n_done, i in enumerate(impacts):
+        if progress_cb is not None:
+            progress_cb(n_done, len(impacts))
         k = len(swings) + 1
         cls = classify_stroke(clip.coords, shape, i, fps)
         if abs(cls["evidence"]["wrist_lateral"]) > MAX_WRIST_LAT:

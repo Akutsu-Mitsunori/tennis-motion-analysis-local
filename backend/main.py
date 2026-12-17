@@ -9,6 +9,8 @@ import torch
 import cv2
 import mediapipe as mp
 import copy
+import threading
+import time
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -60,7 +62,7 @@ REQUIRED_IDS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 
 # 🚀 ROS-like Service Node Endpoint
 # ==============================================================================
 @app.post("/tennis_motion/analysis_node/request")
-async def request_motion_analysis(video: UploadFile = File(...)):
+def request_motion_analysis(video: UploadFile = File(...)):
     """
     [ROS Service] /tennis_motion/analysis_node/request
     動画を受け取り、YOLO + MediaPipe骨格抽出からSavgolフィルタによる空間平滑化までを一挙に行う
@@ -77,7 +79,8 @@ async def request_motion_analysis(video: UploadFile = File(...)):
             shutil.copyfileobj(video.file, buffer)
 
         # 2. Pipeline ①: bone_track コア処理の実行
-        raw_data_log = execute_bone_tracking(input_video_path)
+        with TRACKING_LOCK:   # 画面3の解析と同時に走らないように
+            raw_data_log = execute_bone_tracking(input_video_path)
         
         if not raw_data_log["frames"]:
             raise HTTPException(status_code=422, detail="動画から有効な人物の骨格フレームを検出できませんでした。")
@@ -157,12 +160,65 @@ def get_session_file(session_id: str, filename: str, request: Request):
     return FileResponse(path, media_type=media_type, headers={"Accept-Ranges": "bytes"})
 
 
+# 解析ジョブの進捗（メモリ上）。uvicorn --reload で再起動すると消える（途中のジョブも止まる）
+JOBS: dict[str, dict] = {}
+JOBS_LOCK = threading.Lock()
+# MediaPipe の推定器は 1 つを使い回しているので、骨格抽出は同時に 1 本だけ
+TRACKING_LOCK = threading.Lock()
+
+
+def _update_job(session_id: str, **kw) -> None:
+    with JOBS_LOCK:
+        JOBS.setdefault(session_id, {}).update(kw)
+
+
+def _run_session_job(session_id: str, src_path: str, out_dir, view: str, filename: str, ext: str) -> None:
+    """裏のスレッドで動かす解析本体。進捗は 0〜1 で JOBS に書く。
+
+    配分: 骨格抽出 0.02〜0.95（実測で処理時間の約 96%）/ 正規化 0.955 / スイングの分析・切り出し 0.96〜1.0
+    """
+    try:
+        _update_job(session_id, status="running", stage="waiting", progress=0.01,
+                    message="ほかの解析が終わるのを待っています")
+        with TRACKING_LOCK:
+            def on_frame(done: int, total: int) -> None:
+                _update_job(session_id, stage="tracking", progress=0.02 + 0.93 * done / max(total, 1),
+                            message=f"骨格を抽出中（{done} / {total} フレーム）")
+            _update_job(session_id, stage="tracking", progress=0.02, message="骨格の抽出を開始しました")
+            raw_log = execute_bone_tracking(src_path, person_select="nearest", progress_cb=on_frame)
+        if not any(fr["skeletons"] for fr in raw_log["frames"]):
+            raise ValueError("動画から人物の骨格を検出できませんでした。")
+        _update_job(session_id, stage="normalizing", progress=0.955, message="骨格を整えています")
+        with open(out_dir / "raw.json", "w", encoding="utf-8") as f:   # 分析だけやり直すとき用
+            json.dump(raw_log, f)
+        normalized = apply_spatial_normalization_and_filter(copy.deepcopy(raw_log), window_length=5, polyorder=2)
+
+        def on_swing(done: int, total: int) -> None:
+            _update_job(session_id, stage="analyzing", progress=0.96 + 0.04 * done / max(total, 1),
+                        message=f"スイングを分析・切り出し中（{done} / {total} 本）")
+        _update_job(session_id, stage="analyzing", progress=0.96, message="スイングを検出しています")
+        session = match_analysis.analyze_session(src_path, raw_log, normalized, out_dir,
+                                                 url_prefix=f"/sessions/{session_id}", view=view,
+                                                 source_name=filename, progress_cb=on_swing)
+        session["session_id"] = session_id
+        session["source_url"] = f"/sessions/{session_id}/source{ext}"
+        with open(out_dir / "session.json", "w", encoding="utf-8") as f:
+            json.dump(session, f, ensure_ascii=False)
+        _update_job(session_id, status="done", stage="done", progress=1.0, message="解析が完了しました",
+                    finished_at=time.time())
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        _update_job(session_id, status="error", stage="error", message=f"解析に失敗しました: {e}",
+                    error=str(e), finished_at=time.time())
+
+
 @app.post("/form/session")
 def request_match_session(video: UploadFile = File(...), view: str = Form("rear")):
-    """動画 → 一番手前の選手の骨格 → スイングの切り出し・種目判別・フォーム分析。
+    """動画を受け取って解析ジョブを始め、すぐに session_id を返す。
 
+    進捗は GET /form/session/{id}/progress、結果は完了後に GET /form/session/{id}。
     結果は outputs/sessions/<session_id>/ に保存する（session.json, swing_XX.mp4, swing_XX.json）。
-    同期処理なので、20 秒の動画で数十秒〜数分かかる。
     """
     if not video.filename.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
         raise HTTPException(status_code=400, detail="無効な動画フォーマットです。")
@@ -174,31 +230,30 @@ def request_match_session(video: UploadFile = File(...), view: str = Form("rear"
     out_dir.mkdir(parents=True, exist_ok=True)
     ext = os.path.splitext(video.filename)[1].lower()
     src_path = str(out_dir / f"source{ext}")
-    try:
-        with open(src_path, "wb") as buffer:
-            shutil.copyfileobj(video.file, buffer)
+    with open(src_path, "wb") as buffer:
+        shutil.copyfileobj(video.file, buffer)
 
-        raw_log = execute_bone_tracking(src_path, person_select="nearest")
-        if not any(fr["skeletons"] for fr in raw_log["frames"]):
-            raise HTTPException(status_code=422, detail="動画から人物の骨格を検出できませんでした。")
-        with open(out_dir / "raw.json", "w", encoding="utf-8") as f:   # 分析だけやり直すとき用
-            json.dump(raw_log, f)
-        normalized = apply_spatial_normalization_and_filter(copy.deepcopy(raw_log), window_length=5, polyorder=2)
+    _update_job(session_id, status="queued", stage="queued", progress=0.0, message="解析の順番を待っています",
+                started_at=time.time(), filename=video.filename)
+    threading.Thread(target=_run_session_job, args=(session_id, src_path, out_dir, view, video.filename, ext),
+                     daemon=True).start()
+    return {"session_id": session_id, "status": "queued"}
 
-        session = match_analysis.analyze_session(src_path, raw_log, normalized, out_dir,
-                                                 url_prefix=f"/sessions/{session_id}", view=view,
-                                                 source_name=video.filename)
-        session["session_id"] = session_id
-        session["source_url"] = f"/sessions/{session_id}/source{ext}"
-        with open(out_dir / "session.json", "w", encoding="utf-8") as f:
-            json.dump(session, f, ensure_ascii=False)
-        return session
-    except HTTPException:
-        raise
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"内部解析エラー: {str(e)}")
+
+@app.get("/form/session/{session_id}/progress")
+def get_match_session_progress(session_id: str):
+    """解析の進捗。progress は 0〜1、eta_s は残りの推定秒数（経過時間と進捗から計算）。"""
+    with JOBS_LOCK:
+        job = dict(JOBS.get(session_id, {}))
+    if not job:
+        if session_id.isalnum() and (SESSION_ROOT / session_id / "session.json").exists():
+            return {"status": "done", "stage": "done", "progress": 1.0, "message": "解析が完了しました"}
+        raise HTTPException(status_code=404, detail="解析ジョブが見つかりません（サーバーが再起動した可能性があります）。")
+    now = job.get("finished_at") or time.time()
+    elapsed = now - job.get("started_at", now)
+    p = float(job.get("progress", 0.0))
+    eta = elapsed * (1 - p) / p if job.get("status") == "running" and p >= 0.05 else None
+    return {**job, "elapsed_s": round(elapsed, 1), "eta_s": round(eta, 1) if eta is not None else None}
 
 
 @app.get("/form/session/{session_id}")
@@ -257,11 +312,12 @@ def select_person_box(persons: list, mode: str = "largest"):
     return boxes[int(np.argmax(areas))]
 
 
-def execute_bone_tracking(video_path: str, person_select: str = "largest") -> dict:
+def execute_bone_tracking(video_path: str, person_select: str = "largest", progress_cb=None) -> dict:
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS)
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    total_frames = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
 
     data_log = {
         "metadata": {
@@ -422,6 +478,8 @@ def execute_bone_tracking(video_path: str, person_select: str = "largest") -> di
 
         data_log["frames"].append(frame_data)
         frame_count += 1
+        if progress_cb is not None and (frame_count % 10 == 0 or frame_count == total_frames):
+            progress_cb(frame_count, total_frames)
 
     cap.release()
     return data_log

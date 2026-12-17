@@ -17,3 +17,5 @@ backend/.venv/
 *.log
 .DS_Store
 Thumbs.db
+# 画面3（試合分析）の出力（動画の切り出し・JSON）
+backend/outputs/

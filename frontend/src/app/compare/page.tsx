@@ -299,12 +299,20 @@ export default function ComparePage() {
           <h1 className="text-2xl font-bold tracking-tight text-purple-400">Tennis Motion Analysis - Compare Mode</h1>
           <p className="text-sm text-gray-400">2つの動作解析（JSON）データを読み込み、フォームや速度伝達を比較分析</p>
         </div>
+        <div className="flex gap-2">
+        <Link 
+          href="/match" 
+          className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 px-4 rounded-lg text-sm transition-colors flex items-center gap-2"
+        >
+          🎾 試合分析画面へ
+        </Link>
         <Link 
           href="/" 
           className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium py-2 px-4 rounded-lg text-sm transition-colors flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" /> メイン画面へ戻る
         </Link>
+        </div>
       </header>
 
       {/* ファイルアップロードエリア（対象① vs 対象②） */}

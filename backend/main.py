@@ -8,7 +8,9 @@ import numpy as np
 import torch
 import cv2
 import mediapipe as mp
-from fastapi import FastAPI, UploadFile, File, HTTPException
+import copy
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
+from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from scipy.signal import savgol_filter
 
@@ -115,9 +117,147 @@ async def request_motion_analysis(video: UploadFile = File(...)):
 
 
 # ==============================================================================
+# 🎾 画面3: 試合（1 ポイント〜）のフォーム分析
+# ==============================================================================
+import match_analysis  # noqa: E402  (form_analysis / 補正モデルはここでだけ使う)
+
+SESSION_ROOT = match_analysis.outputs_root()
+MEDIA_TYPES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".avi": "video/x-msvideo", ".mkv": "video/x-matroska",
+               ".json": "application/json"}
+
+
+@app.get("/sessions/{session_id}/{filename}")
+def get_session_file(session_id: str, filename: str, request: Request):
+    """切り出した mp4 / JSON の配信。動画の途中から再生・シークできるよう Range リクエストに対応する
+    （このバージョンの StaticFiles は Range に対応していないため自前で返す）。"""
+    path = SESSION_ROOT / session_id / filename
+    if (not session_id.isalnum() or "/" in filename or "\\" in filename or filename.startswith(".")
+            or not path.is_file()):
+        raise HTTPException(status_code=404, detail="ファイルが見つかりません。")
+    media_type = MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
+    size = path.stat().st_size
+    rng = request.headers.get("range")
+    if rng and rng.startswith("bytes="):
+        start_s, _, end_s = rng[6:].split(",")[0].partition("-")
+        try:
+            if start_s:
+                start, end = int(start_s), int(end_s) if end_s else size - 1
+            else:   # bytes=-N（末尾 N バイト）
+                start, end = max(0, size - int(end_s)), size - 1
+        except ValueError:
+            raise HTTPException(status_code=416, detail="Range が不正です。")
+        end = min(end, size - 1)
+        if start > end:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+        with open(path, "rb") as f:
+            f.seek(start)
+            chunk = f.read(end - start + 1)
+        return Response(chunk, status_code=206, media_type=media_type, headers={
+            "Content-Range": f"bytes {start}-{end}/{size}", "Accept-Ranges": "bytes"})
+    return FileResponse(path, media_type=media_type, headers={"Accept-Ranges": "bytes"})
+
+
+@app.post("/form/session")
+def request_match_session(video: UploadFile = File(...), view: str = Form("rear")):
+    """動画 → 一番手前の選手の骨格 → スイングの切り出し・種目判別・フォーム分析。
+
+    結果は outputs/sessions/<session_id>/ に保存する（session.json, swing_XX.mp4, swing_XX.json）。
+    同期処理なので、20 秒の動画で数十秒〜数分かかる。
+    """
+    if not video.filename.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
+        raise HTTPException(status_code=400, detail="無効な動画フォーマットです。")
+    if view not in ("rear", "front", "side_left", "side_right"):
+        raise HTTPException(status_code=400, detail=f"未対応の視点です: {view}")
+
+    session_id = uuid.uuid4().hex[:12]
+    out_dir = SESSION_ROOT / session_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ext = os.path.splitext(video.filename)[1].lower()
+    src_path = str(out_dir / f"source{ext}")
+    try:
+        with open(src_path, "wb") as buffer:
+            shutil.copyfileobj(video.file, buffer)
+
+        raw_log = execute_bone_tracking(src_path, person_select="nearest")
+        if not any(fr["skeletons"] for fr in raw_log["frames"]):
+            raise HTTPException(status_code=422, detail="動画から人物の骨格を検出できませんでした。")
+        with open(out_dir / "raw.json", "w", encoding="utf-8") as f:   # 分析だけやり直すとき用
+            json.dump(raw_log, f)
+        normalized = apply_spatial_normalization_and_filter(copy.deepcopy(raw_log), window_length=5, polyorder=2)
+
+        session = match_analysis.analyze_session(src_path, raw_log, normalized, out_dir,
+                                                 url_prefix=f"/sessions/{session_id}", view=view,
+                                                 source_name=video.filename)
+        session["session_id"] = session_id
+        session["source_url"] = f"/sessions/{session_id}/source{ext}"
+        with open(out_dir / "session.json", "w", encoding="utf-8") as f:
+            json.dump(session, f, ensure_ascii=False)
+        return session
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"内部解析エラー: {str(e)}")
+
+
+@app.get("/form/session/{session_id}")
+def get_match_session(session_id: str):
+    path = SESSION_ROOT / session_id / "session.json"
+    if not session_id.isalnum() or not path.exists():
+        raise HTTPException(status_code=404, detail="セッションが見つかりません。")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.post("/form/session/{session_id}/labels")
+def save_match_labels(session_id: str, body: dict):
+    """画面で手直しした種目（serve / forehand / backhand / exclude）を session.json に保存する。
+
+    body: {"labels": {"1": "serve", "2": "exclude", ...}}  キーはスイング番号。
+    手直し済みのラベルは、後でシーンの自動切り出しや種目判別を改善するときの正解データになる。
+    """
+    path = SESSION_ROOT / session_id / "session.json"
+    if not session_id.isalnum() or not path.exists():
+        raise HTTPException(status_code=404, detail="セッションが見つかりません。")
+    labels = body.get("labels") or {}
+    allowed = {"serve", "forehand", "backhand", "exclude"}
+    with open(path, encoding="utf-8") as f:
+        session = json.load(f)
+    for sw in session["swings"]:
+        v = labels.get(str(sw["index"]))
+        if v is None:
+            continue
+        if v not in allowed:
+            raise HTTPException(status_code=422, detail=f"未対応の種目: {v}")
+        sw["stroke_manual"] = v   # 自動判別と同じでも「確認済み」として残す
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(session, f, ensure_ascii=False)
+    return session
+
+
+# ==============================================================================
 # 🧠 Pipeline ①: 骨格検出 & 幾何奥行計算コアロジック (メモリ展開版)
 # ==============================================================================
-def execute_bone_tracking(video_path: str) -> dict:
+def select_person_box(persons: list, mode: str = "largest"):
+    """人物の bbox から解析対象を 1 人選ぶ。
+
+    largest: 面積が最大の人（画面1の従来の挙動）
+    nearest: 一番手前の人。後方カメラでは足元（bbox 下端 y2）が最も下の人が手前にいる。
+             遠くの小さな人物や観客の一部を拾わないよう、最も背の高い人の 40% 以上の高さの人に限る。
+    """
+    if not persons:
+        return None
+    boxes = torch.stack(persons).cpu().numpy()
+    heights = boxes[:, 3] - boxes[:, 1]
+    if mode == "nearest":
+        cand = np.where(heights >= 0.4 * heights.max())[0]
+        return boxes[cand[np.argmax(boxes[cand, 3])]]
+    areas = (boxes[:, 2] - boxes[:, 0]) * heights
+    return boxes[int(np.argmax(areas))]
+
+
+def execute_bone_tracking(video_path: str, person_select: str = "largest") -> dict:
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS)
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -127,7 +267,11 @@ def execute_bone_tracking(video_path: str) -> dict:
         "metadata": {
             "fps": fps,
             "resolution": {"width": width, "height": height},
-            "required_ids": REQUIRED_IDS
+            "required_ids": REQUIRED_IDS,
+            "person_select": person_select,
+            # skeletons[].img_landmarks: MediaPipe 33 点の生の座標 [x, y, z, visibility]
+            #   x, y は画像全体を基準に 0〜1、z は MediaPipe の深度を画像幅の単位に揃えたもの
+            "img_landmarks_format": "image_normalized_xyz_visibility",
         },
         "frames": []
     }
@@ -165,13 +309,8 @@ def execute_bone_tracking(video_path: str) -> dict:
                 elif int(cls) == 38:
                     rackets.append(box_np)
 
-        # 主役判定 (Bounding Boxの面積が最大の人)
-        main_person_box = None
-        if persons:
-            persons_t = torch.stack(persons)
-            areas = (persons_t[:, 2] - persons_t[:, 0]) * (persons_t[:, 3] - persons_t[:, 1])
-            max_idx = torch.argmax(areas)
-            main_person_box = persons_t[max_idx].cpu().numpy()
+        # 主役判定 (largest: 面積が最大の人 / nearest: 一番手前の人)
+        main_person_box = select_person_box(persons, person_select)
 
         if main_person_box is not None:
             x1, y1, x2, y2 = map(int, main_person_box)
@@ -186,7 +325,16 @@ def execute_bone_tracking(video_path: str) -> dict:
 
                 if mp_results.pose_landmarks:
                     landmarks = mp_results.pose_landmarks.landmark
-                    skeleton_info = {"bbox": [x1, y1, x2, y2], "keypoints": []}
+                    skeleton_info = {
+                        "bbox": [x1, y1, x2, y2],
+                        "keypoints": [],
+                        # 生の座標（画像全体基準）。フォーム分析（form_analysis）と 2D 表示で使う
+                        "img_landmarks": [
+                            [round((x1 + lm.x * w_roi) / width, 5), round((y1 + lm.y * h_roi) / height, 5),
+                             round(lm.z * w_roi / width, 5), round(lm.visibility, 4)]
+                            for lm in landmarks
+                        ],
+                    }
 
                     # 奥行き(Z)の幾何計算
                     mid_shoulder_x = (landmarks[11].x + landmarks[12].x) / 2.0 * w_roi
@@ -252,6 +400,9 @@ def execute_bone_tracking(video_path: str) -> dict:
                         if dist < min_dist_to_hand and dist < 300:
                             min_dist_to_hand = dist
                             best_racket = (r_center_x, r_center_y)
+
+                    skeleton_info["racket_img"] = (
+                        [round(best_racket[0] / width, 5), round(best_racket[1] / height, 5)] if best_racket else None)
 
                     if best_racket:
                         racket_rel_x = float(best_racket[0] - x1) / w_roi

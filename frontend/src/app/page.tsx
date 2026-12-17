@@ -340,12 +340,20 @@ export default function Home() {
         <h1 className="text-2xl font-bold tracking-tight text-blue-400">Tennis Motion Analysis MVP</h1>
         <p className="text-sm text-gray-400">AI骨格検出を用いたスイング速度・運動連鎖（Kinematic Chain）解析システム</p>
       </div>
+      <div className="flex gap-2">
       <Link 
         href="/compare" 
         className="bg-purple-600 hover:bg-purple-500 text-white font-medium py-2 px-4 rounded-lg text-sm transition-colors flex items-center gap-2"
       >
         📊 分析結果比較画面へ
       </Link>
+      <Link 
+        href="/match" 
+        className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 px-4 rounded-lg text-sm transition-colors flex items-center gap-2"
+      >
+        🎾 試合分析画面へ
+      </Link>
+      </div>
     </header>
 
       {/* イントロダクション ＆ 動画アップロード */}

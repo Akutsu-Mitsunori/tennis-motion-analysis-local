@@ -1,0 +1,560 @@
+{
+ "motion": "forehand",
+ "n_clips": 24,
+ "n_outliers": 1,
+ "outliers": [
+  {
+   "name": "forehand_015",
+   "view": "front",
+   "reason": "wrist_speed",
+   "peak_wrist_speed": 1.64,
+   "dominant_wrist_conf": 0.13
+  }
+ ],
+ "n_clusters": 4,
+ "silhouette": 0.511,
+ "cluster_by_view": {
+  "cluster_0": {
+   "front": 0,
+   "rear": 0,
+   "side_left": 6,
+   "side_right": 0
+  },
+  "cluster_1": {
+   "front": 5,
+   "rear": 0,
+   "side_left": 0,
+   "side_right": 0
+  },
+  "cluster_2": {
+   "front": 0,
+   "rear": 0,
+   "side_left": 0,
+   "side_right": 6
+  },
+  "cluster_3": {
+   "front": 0,
+   "rear": 6,
+   "side_left": 0,
+   "side_right": 0
+  }
+ },
+ "templates": {
+  "all/typical": [
+   "forehand_001",
+   "forehand_002",
+   "forehand_003",
+   "forehand_004",
+   "forehand_005",
+   "forehand_006",
+   "forehand_007",
+   "forehand_008",
+   "forehand_009",
+   "forehand_010",
+   "forehand_011",
+   "forehand_012",
+   "forehand_013",
+   "forehand_014",
+   "forehand_016",
+   "forehand_017",
+   "forehand_018",
+   "forehand_019",
+   "forehand_020",
+   "forehand_021",
+   "forehand_022",
+   "forehand_023",
+   "forehand_024"
+  ],
+  "all/best": [
+   "forehand_009",
+   "forehand_008",
+   "forehand_007",
+   "forehand_021",
+   "forehand_018",
+   "forehand_001",
+   "forehand_020",
+   "forehand_006",
+   "forehand_016",
+   "forehand_017",
+   "forehand_004",
+   "forehand_022"
+  ],
+  "front/typical": [
+   "forehand_001",
+   "forehand_002",
+   "forehand_003",
+   "forehand_013",
+   "forehand_014"
+  ],
+  "front/best": [
+   "forehand_001",
+   "forehand_002",
+   "forehand_003"
+  ],
+  "rear/typical": [
+   "forehand_007",
+   "forehand_008",
+   "forehand_009",
+   "forehand_019",
+   "forehand_020",
+   "forehand_021"
+  ],
+  "rear/best": [
+   "forehand_009",
+   "forehand_008",
+   "forehand_007"
+  ],
+  "side_left/typical": [
+   "forehand_010",
+   "forehand_011",
+   "forehand_012",
+   "forehand_022",
+   "forehand_023",
+   "forehand_024"
+  ],
+  "side_left/best": [
+   "forehand_022",
+   "forehand_010",
+   "forehand_012"
+  ],
+  "side_right/typical": [
+   "forehand_004",
+   "forehand_005",
+   "forehand_006",
+   "forehand_016",
+   "forehand_017",
+   "forehand_018"
+  ],
+  "side_right/best": [
+   "forehand_018",
+   "forehand_016",
+   "forehand_017"
+  ]
+ },
+ "rankings": {
+  "all": [
+   {
+    "name": "forehand_009",
+    "view": "rear",
+    "rank": 1,
+    "composite": 1.121,
+    "in_best": true,
+    "peak_wrist_speed": 9.22,
+    "similarity_to_typical": 90.4
+   },
+   {
+    "name": "forehand_008",
+    "view": "rear",
+    "rank": 2,
+    "composite": 0.683,
+    "in_best": true,
+    "peak_wrist_speed": 8.3,
+    "similarity_to_typical": 92.3
+   },
+   {
+    "name": "forehand_007",
+    "view": "rear",
+    "rank": 3,
+    "composite": 0.671,
+    "in_best": true,
+    "peak_wrist_speed": 8.28,
+    "similarity_to_typical": 92.4
+   },
+   {
+    "name": "forehand_021",
+    "view": "rear",
+    "rank": 4,
+    "composite": 0.384,
+    "in_best": true,
+    "peak_wrist_speed": 7.68,
+    "similarity_to_typical": 93.2
+   },
+   {
+    "name": "forehand_018",
+    "view": "side_right",
+    "rank": 5,
+    "composite": 0.321,
+    "in_best": true,
+    "peak_wrist_speed": 7.54,
+    "similarity_to_typical": 92.2
+   },
+   {
+    "name": "forehand_001",
+    "view": "front",
+    "rank": 6,
+    "composite": 0.305,
+    "in_best": true,
+    "peak_wrist_speed": 7.51,
+    "similarity_to_typical": 90.0
+   },
+   {
+    "name": "forehand_020",
+    "view": "rear",
+    "rank": 7,
+    "composite": 0.291,
+    "in_best": true,
+    "peak_wrist_speed": 7.9,
+    "similarity_to_typical": 94.0
+   },
+   {
+    "name": "forehand_006",
+    "view": "side_right",
+    "rank": 8,
+    "composite": 0.153,
+    "in_best": true,
+    "peak_wrist_speed": 7.19,
+    "similarity_to_typical": 90.6
+   },
+   {
+    "name": "forehand_016",
+    "view": "side_right",
+    "rank": 9,
+    "composite": 0.095,
+    "in_best": true,
+    "peak_wrist_speed": 7.49,
+    "similarity_to_typical": 93.0
+   },
+   {
+    "name": "forehand_017",
+    "view": "side_right",
+    "rank": 10,
+    "composite": 0.065,
+    "in_best": true,
+    "peak_wrist_speed": 7.42,
+    "similarity_to_typical": 92.8
+   },
+   {
+    "name": "forehand_004",
+    "view": "side_right",
+    "rank": 11,
+    "composite": 0.009,
+    "in_best": true,
+    "peak_wrist_speed": 6.89,
+    "similarity_to_typical": 93.4
+   },
+   {
+    "name": "forehand_022",
+    "view": "side_left",
+    "rank": 12,
+    "composite": -0.02,
+    "in_best": true,
+    "peak_wrist_speed": 6.82,
+    "similarity_to_typical": 90.9
+   },
+   {
+    "name": "forehand_005",
+    "view": "side_right",
+    "rank": 13,
+    "composite": -0.061,
+    "in_best": false,
+    "peak_wrist_speed": 6.74,
+    "similarity_to_typical": 92.9
+   },
+   {
+    "name": "forehand_002",
+    "view": "front",
+    "rank": 14,
+    "composite": -0.107,
+    "in_best": false,
+    "peak_wrist_speed": 7.06,
+    "similarity_to_typical": 90.6
+   },
+   {
+    "name": "forehand_003",
+    "view": "front",
+    "rank": 15,
+    "composite": -0.184,
+    "in_best": false,
+    "peak_wrist_speed": 6.9,
+    "similarity_to_typical": 91.1
+   },
+   {
+    "name": "forehand_010",
+    "view": "side_left",
+    "rank": 16,
+    "composite": -0.19,
+    "in_best": false,
+    "peak_wrist_speed": 6.89,
+    "similarity_to_typical": 90.2
+   },
+   {
+    "name": "forehand_012",
+    "view": "side_left",
+    "rank": 17,
+    "composite": -0.207,
+    "in_best": false,
+    "peak_wrist_speed": 6.85,
+    "similarity_to_typical": 84.8
+   },
+   {
+    "name": "forehand_019",
+    "view": "rear",
+    "rank": 18,
+    "composite": -0.237,
+    "in_best": false,
+    "peak_wrist_speed": 6.79,
+    "similarity_to_typical": 93.0
+   },
+   {
+    "name": "forehand_024",
+    "view": "side_left",
+    "rank": 19,
+    "composite": -0.484,
+    "in_best": false,
+    "peak_wrist_speed": 6.27,
+    "similarity_to_typical": 90.8
+   },
+   {
+    "name": "forehand_023",
+    "view": "side_left",
+    "rank": 20,
+    "composite": -0.496,
+    "in_best": false,
+    "peak_wrist_speed": 6.25,
+    "similarity_to_typical": 91.2
+   },
+   {
+    "name": "forehand_014",
+    "view": "front",
+    "rank": 21,
+    "composite": -0.58,
+    "in_best": false,
+    "peak_wrist_speed": 6.07,
+    "similarity_to_typical": 80.7
+   },
+   {
+    "name": "forehand_011",
+    "view": "side_left",
+    "rank": 22,
+    "composite": -0.583,
+    "in_best": false,
+    "peak_wrist_speed": 6.06,
+    "similarity_to_typical": 87.2
+   },
+   {
+    "name": "forehand_013",
+    "view": "front",
+    "rank": 23,
+    "composite": -0.949,
+    "in_best": false,
+    "peak_wrist_speed": 5.29,
+    "similarity_to_typical": 84.4
+   }
+  ],
+  "front": [
+   {
+    "name": "forehand_001",
+    "view": "front",
+    "rank": 1,
+    "composite": 0.637,
+    "in_best": true,
+    "peak_wrist_speed": 7.51,
+    "similarity_to_typical": 91.7
+   },
+   {
+    "name": "forehand_002",
+    "view": "front",
+    "rank": 2,
+    "composite": 0.211,
+    "in_best": true,
+    "peak_wrist_speed": 7.06,
+    "similarity_to_typical": 97.0
+   },
+   {
+    "name": "forehand_003",
+    "view": "front",
+    "rank": 3,
+    "composite": 0.129,
+    "in_best": true,
+    "peak_wrist_speed": 6.9,
+    "similarity_to_typical": 96.7
+   },
+   {
+    "name": "forehand_014",
+    "view": "front",
+    "rank": 4,
+    "composite": -0.292,
+    "in_best": false,
+    "peak_wrist_speed": 6.07,
+    "similarity_to_typical": 87.2
+   },
+   {
+    "name": "forehand_013",
+    "view": "front",
+    "rank": 5,
+    "composite": -0.685,
+    "in_best": false,
+    "peak_wrist_speed": 5.29,
+    "similarity_to_typical": 94.1
+   }
+  ],
+  "rear": [
+   {
+    "name": "forehand_009",
+    "view": "rear",
+    "rank": 1,
+    "composite": 0.717,
+    "in_best": true,
+    "peak_wrist_speed": 9.22,
+    "similarity_to_typical": 91.8
+   },
+   {
+    "name": "forehand_008",
+    "view": "rear",
+    "rank": 2,
+    "composite": 0.216,
+    "in_best": true,
+    "peak_wrist_speed": 8.3,
+    "similarity_to_typical": 92.9
+   },
+   {
+    "name": "forehand_007",
+    "view": "rear",
+    "rank": 3,
+    "composite": 0.202,
+    "in_best": true,
+    "peak_wrist_speed": 8.28,
+    "similarity_to_typical": 92.6
+   },
+   {
+    "name": "forehand_021",
+    "view": "rear",
+    "rank": 4,
+    "composite": -0.125,
+    "in_best": false,
+    "peak_wrist_speed": 7.68,
+    "similarity_to_typical": 94.6
+   },
+   {
+    "name": "forehand_020",
+    "view": "rear",
+    "rank": 5,
+    "composite": -0.203,
+    "in_best": false,
+    "peak_wrist_speed": 7.9,
+    "similarity_to_typical": 93.9
+   },
+   {
+    "name": "forehand_019",
+    "view": "rear",
+    "rank": 6,
+    "composite": -0.807,
+    "in_best": false,
+    "peak_wrist_speed": 6.79,
+    "similarity_to_typical": 94.0
+   }
+  ],
+  "side_left": [
+   {
+    "name": "forehand_022",
+    "view": "side_left",
+    "rank": 1,
+    "composite": 0.522,
+    "in_best": true,
+    "peak_wrist_speed": 6.82,
+    "similarity_to_typical": 94.8
+   },
+   {
+    "name": "forehand_010",
+    "view": "side_left",
+    "rank": 2,
+    "composite": 0.397,
+    "in_best": true,
+    "peak_wrist_speed": 6.89,
+    "similarity_to_typical": 95.8
+   },
+   {
+    "name": "forehand_012",
+    "view": "side_left",
+    "rank": 3,
+    "composite": 0.356,
+    "in_best": true,
+    "peak_wrist_speed": 6.85,
+    "similarity_to_typical": 81.0
+   },
+   {
+    "name": "forehand_024",
+    "view": "side_left",
+    "rank": 4,
+    "composite": -0.333,
+    "in_best": false,
+    "peak_wrist_speed": 6.27,
+    "similarity_to_typical": 96.7
+   },
+   {
+    "name": "forehand_023",
+    "view": "side_left",
+    "rank": 5,
+    "composite": -0.363,
+    "in_best": false,
+    "peak_wrist_speed": 6.25,
+    "similarity_to_typical": 97.1
+   },
+   {
+    "name": "forehand_011",
+    "view": "side_left",
+    "rank": 6,
+    "composite": -0.58,
+    "in_best": false,
+    "peak_wrist_speed": 6.06,
+    "similarity_to_typical": 93.6
+   }
+  ],
+  "side_right": [
+   {
+    "name": "forehand_018",
+    "view": "side_right",
+    "rank": 1,
+    "composite": 0.499,
+    "in_best": true,
+    "peak_wrist_speed": 7.54,
+    "similarity_to_typical": 94.9
+   },
+   {
+    "name": "forehand_016",
+    "view": "side_right",
+    "rank": 2,
+    "composite": 0.228,
+    "in_best": true,
+    "peak_wrist_speed": 7.49,
+    "similarity_to_typical": 93.2
+   },
+   {
+    "name": "forehand_017",
+    "view": "side_right",
+    "rank": 3,
+    "composite": 0.146,
+    "in_best": true,
+    "peak_wrist_speed": 7.42,
+    "similarity_to_typical": 95.2
+   },
+   {
+    "name": "forehand_006",
+    "view": "side_right",
+    "rank": 4,
+    "composite": 0.036,
+    "in_best": false,
+    "peak_wrist_speed": 7.19,
+    "similarity_to_typical": 90.9
+   },
+   {
+    "name": "forehand_004",
+    "view": "side_right",
+    "rank": 5,
+    "composite": -0.359,
+    "in_best": false,
+    "peak_wrist_speed": 6.89,
+    "similarity_to_typical": 95.8
+   },
+   {
+    "name": "forehand_005",
+    "view": "side_right",
+    "rank": 6,
+    "composite": -0.551,
+    "in_best": false,
+    "peak_wrist_speed": 6.74,
+    "similarity_to_typical": 95.2
+   }
+  ]
+ }
+}
